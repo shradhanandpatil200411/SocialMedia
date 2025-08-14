@@ -1,5 +1,6 @@
 const user = require("../Model/user.model");
 const jwt = require("jsonwebtoken");
+const bcrypt = require("bcrypt");
 
 async function registerController(req, res) {
   const { username, password } = req.body;
@@ -12,7 +13,7 @@ async function registerController(req, res) {
 
   const User = await user.create({
     username,
-    password,
+    password: await bcrypt.hash(password, 10),
   });
 
   const token = await jwt.sign({ id: User._id }, process.env.JWT_SECRET_KEY);
@@ -31,12 +32,14 @@ async function loginController(req, res) {
     if (!getUser) {
       return res
         .status(401)
-        .json({ message: "Authorized user userName not found" });
+        .json({ message: "Unauthorized user userName not found" });
     }
-    if (getUser.password !== password) {
+
+    const isPasswordValid = await bcrypt.compare(password, getUser.password);
+    if (!isPasswordValid) {
       return res
         .status(401)
-        .json({ message: "Authorized user password is wrong" });
+        .json({ message: "Unauthorized user password is wrong" });
     }
     const token = await jwt.sign(
       { id: getUser._id },
@@ -45,7 +48,7 @@ async function loginController(req, res) {
     res.cookie("token", token);
     res.status(200).json({ message: "login successfully" });
   } catch (err) {
-    return res.status(401).json({ message: `${err}Authorized user` });
+    return res.status(401).json({ message: `${err} Unauthorized user` });
   }
 }
 
